@@ -175,27 +175,23 @@ export interface CreateAgentResponse {
   componentRevision: number;
 }
 
+/** The base URL (never with a trailing slash: every request path starts with `/v1/`) and token of a server. */
+function serverEndpointOf(server: GolemServer): { baseUrl: string; token: string } {
+  switch (server.type) {
+    case 'local':
+      return { baseUrl: 'http://localhost:9881', token: LOCAL_WELL_KNOWN_TOKEN };
+    case 'cloud':
+      return { baseUrl: 'https://release.api.golem.cloud', token: server.token };
+    case 'custom':
+      return { baseUrl: server.url.replace(/\/+$/, ''), token: server.token };
+  }
+}
+
 export async function createAgent(
   server: GolemServer,
   request: CreateAgentRequest,
 ): Promise<CreateAgentResponse> {
-  let baseUrl: string;
-  let token: string;
-
-  switch (server.type) {
-    case 'local':
-      baseUrl = 'http://localhost:9881';
-      token = LOCAL_WELL_KNOWN_TOKEN;
-      break;
-    case 'cloud':
-      baseUrl = 'https://release.api.golem.cloud';
-      token = server.token;
-      break;
-    case 'custom':
-      baseUrl = server.url;
-      token = server.token;
-      break;
-  }
+  const { baseUrl, token } = serverEndpointOf(server);
 
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
@@ -243,23 +239,7 @@ export async function invokeAgent(
 ): Promise<AgentInvocationResult> {
   throwIfAborted(signal);
 
-  let baseUrl: string;
-  let token: string;
-
-  switch (server.type) {
-    case 'local':
-      baseUrl = 'http://localhost:9881';
-      token = LOCAL_WELL_KNOWN_TOKEN;
-      break;
-    case 'cloud':
-      baseUrl = 'https://release.api.golem.cloud';
-      token = server.token;
-      break;
-    case 'custom':
-      baseUrl = server.url;
-      token = server.token;
-      break;
-  }
+  const { baseUrl, token } = serverEndpointOf(server);
 
   const headers: HeadersInit = {
     'Content-Type': 'application/json',

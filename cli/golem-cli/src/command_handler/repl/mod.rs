@@ -256,10 +256,7 @@ impl ReplHandler {
                     env_vars.insert("GOLEM_REPL_SERVER_KIND".to_string(), "custom".to_string());
                     env_vars.insert(
                         "GOLEM_REPL_SERVER_CUSTOM_URL".to_string(),
-                        local_url_override
-                            .as_str()
-                            .trim_end_matches('/')
-                            .to_string(),
+                        repl_server_base_url(&local_url_override),
                     );
                     env_vars.insert(
                         "GOLEM_REPL_SERVER_TOKEN".to_string(),
@@ -278,7 +275,7 @@ impl ReplHandler {
                 env_vars.insert("GOLEM_REPL_SERVER_KIND".to_string(), "custom".to_string());
                 env_vars.insert(
                     "GOLEM_REPL_SERVER_CUSTOM_URL".to_string(),
-                    custom.url.to_string(),
+                    repl_server_base_url(&custom.url),
                 );
                 env_vars.insert(
                     "GOLEM_REPL_SERVER_TOKEN".to_string(),
@@ -308,4 +305,29 @@ async fn load_repl_metadata(
         app_ctx.application().repl_metadata_json(language),
     )?)?;
     Ok(metadata)
+}
+
+/// THE server base URL handed to the REPL bridge: without a trailing slash, because the bridge
+/// appends `/v1/...` and `Url` serializes a bare host as `http://host:port/` (a `//v1` path is not
+/// routed by the golem router).
+fn repl_server_base_url(url: &url::Url) -> String {
+    url.as_str().trim_end_matches('/').to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::repl_server_base_url;
+    use test_r::test;
+
+    #[test]
+    fn repl_server_base_url_has_no_trailing_slash() {
+        let bare = url::Url::parse("http://localhost:9881").unwrap();
+        assert_eq!(bare.as_str(), "http://localhost:9881/");
+        assert_eq!(repl_server_base_url(&bare), "http://localhost:9881");
+        let with_path = url::Url::parse("https://example.test/golem/").unwrap();
+        assert_eq!(
+            repl_server_base_url(&with_path),
+            "https://example.test/golem"
+        );
+    }
 }
